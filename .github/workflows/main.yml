@@ -1,0 +1,52 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Find project
+        id: project
+        run: |
+          FILE=$(find . -name settings.gradle.kts -not -path '*/.gradle/*' -print -quit)
+          if [ -z "$FILE" ]; then
+            echo "ERROR: settings.gradle.kts not found"
+            find . -maxdepth 3 -type f
+            exit 1
+          fi
+          DIR=$(dirname "$FILE")
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        run: gradle --no-daemon --stacktrace :android:app:assembleDebug
+        working-directory: ${{ steps.project.outputs.dir }}
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: memecoin-ai-signal-pro-APK
+          path: ${{ steps.project.outputs.dir }}/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
